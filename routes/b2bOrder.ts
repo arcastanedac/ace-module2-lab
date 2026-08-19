@@ -13,10 +13,52 @@ import { challenges } from '../data/datacache'
 import * as security from '../lib/insecurity'
 import * as utils from '../lib/utils'
 
+function isSafeInput (input: string): boolean {
+  if (/[\\\[\]]/.test(input)) {
+    return false
+  }
+
+  const forbidden = [
+    'constructor',
+    'prototype',
+    '__proto__',
+    'process',
+    'require',
+    'global',
+    'function',
+    'eval',
+    'exec',
+    'spawn',
+    'child_process',
+    'mainmodule',
+    'this',
+    'reflect',
+    'proxy',
+    'object',
+    'import',
+    'defineproperty',
+    'getownproperty'
+  ]
+
+  const lowerInput = input.toLowerCase()
+  for (const word of forbidden) {
+    if (lowerInput.includes(word)) {
+      return false
+    }
+  }
+
+  return true
+}
+
 export function b2bOrder () {
   return ({ body }: Request, res: Response, next: NextFunction) => {
     if (utils.isChallengeEnabled(challenges.rceChallenge) || utils.isChallengeEnabled(challenges.rceOccupyChallenge)) {
       const orderLinesData = body.orderLinesData || ''
+      if (typeof orderLinesData !== 'string' || !isSafeInput(orderLinesData)) {
+        res.status(400)
+        next(new Error('Blocked dangerous input'))
+        return
+      }
       try {
         const sandbox = { safeEval, orderLinesData }
         vm.createContext(sandbox)
